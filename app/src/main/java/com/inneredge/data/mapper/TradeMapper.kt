@@ -6,7 +6,6 @@ import com.inneredge.data.local.TradeEntity
 import com.inneredge.domain.model.MarketType
 import com.inneredge.domain.model.Trade
 import com.inneredge.domain.model.TradeDirection
-import com.inneredge.domain.model.TradeStatus
 import java.time.LocalDate
 
 private const val MISTAKE_DELIMITER = "|"
@@ -17,16 +16,11 @@ fun TradeEntity.toDomain(): Trade {
         id = id,
         date = runCatching { LocalDate.parse(date) }.getOrDefault(LocalDate.now()),
         instrument = instrument,
-        entryPrice = entryPrice,
-        exitPrice = exitPrice,
         quantity = quantity,
-        stopLoss = stopLoss,
-        target = target,
-        riskPercent = riskPercent,
         pnl = pnl,
         marketType = runCatching { MarketType.valueOf(marketType) }.getOrDefault(MarketType.STOCK),
         direction = runCatching { TradeDirection.valueOf(direction) }.getOrDefault(TradeDirection.BUY),
-        status = runCatching { TradeStatus.valueOf(status) }.getOrDefault(TradeStatus.OPEN),
+        notes = notes,
         strategy = strategy,
         mistakes = mistakes.takeIf { it.isNotBlank() }?.split(MISTAKE_DELIMITER) ?: emptyList(),
         emotion = emotion
@@ -39,14 +33,10 @@ fun Trade.toEntity(): TradeEntity = TradeEntity(
     instrument = instrument,
     marketType = marketType.name,
     direction = direction.name,
-    entryPrice = entryPrice,
-    exitPrice = exitPrice,
-    quantity = quantity,
-    stopLoss = stopLoss,
-    target = target,
-    riskPercent = riskPercent,
+    entryPrice = 0.0,
     pnl = pnl,
-    status = status.name,
+    quantity = quantity,
+    notes = notes,
     strategy = strategy,
     mistakes = mistakes.joinToString(MISTAKE_DELIMITER),
     emotion = emotion

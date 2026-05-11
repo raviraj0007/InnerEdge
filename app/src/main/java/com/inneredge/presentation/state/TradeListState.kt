@@ -11,12 +11,10 @@ data class TradeListState(
         get() = trades.filter { trade ->
             when (selectedFilter) {
                 TradeFilter.ALL -> true
-                TradeFilter.OPEN -> trade.status.name == "OPEN"
-                TradeFilter.CLOSED -> trade.status.name == "CLOSED"
-                TradeFilter.WIN -> (trade.pnl ?: 0.0) > 0.0
-                TradeFilter.LOSS -> (trade.pnl ?: 0.0) < 0.0
+                TradeFilter.WIN -> trade.pnl > 0.0
+                TradeFilter.LOSS -> trade.pnl < 0.0
             }
         }
 }
 
-enum class TradeFilter(val label: String) { ALL("All"), OPEN("Open"), CLOSED("Closed"), WIN("Win"), LOSS("Loss") }
+enum class TradeFilter(val label: String) { ALL("All"), WIN("Win"), LOSS("Loss") }

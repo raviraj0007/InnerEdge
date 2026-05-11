@@ -22,44 +22,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.inneredge.domain.model.Trade
 import com.inneredge.presentation.viewmodel.DisciplineViewModel
 import com.inneredge.ui.components.UiConstants
 import com.inneredge.ui.components.formatCurrency
 import com.inneredge.ui.components.pnlColor
 
+private enum class DisciplineCategory { Disciplined, Neutral, Risky }
+
 @Composable
 fun DisciplineScreen(viewModel: DisciplineViewModel, contentPadding: PaddingValues = PaddingValues()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val grouped = state.trades.groupBy { it.emotion?.ifBlank { "Neutral" } ?: "Neutral" }
+    val categorized = state.trades.groupBy(::toCategory)
 
-    LazyColumn(
-        modifier = Modifier.padding(contentPadding),
-        contentPadding = PaddingValues(UiConstants.MediumSpacing),
-        verticalArrangement = Arrangement.spacedBy(UiConstants.SmallSpacing)
-    ) {
+    LazyColumn(modifier = Modifier.padding(contentPadding), contentPadding = PaddingValues(UiConstants.MediumSpacing), verticalArrangement = Arrangement.spacedBy(UiConstants.SmallSpacing)) {
         item { Text("Discipline", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-        items(grouped.toList().sortedByDescending { it.second.size }) { (emotion, emotionTrades) ->
-            val totalPnl = emotionTrades.sumOf { it.pnl ?: 0.0 }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(UiConstants.CardCornerRadius),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
+        items(DisciplineCategory.entries) { category ->
+            val trades = categorized[category].orEmpty()
+            val totalPnl = trades.sumOf { it.pnl }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiConstants.CardCornerRadius), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                 Column(modifier = Modifier.padding(UiConstants.MediumSpacing)) {
-                    Text(emotion, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(category.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Trades: ${emotionTrades.size}", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = formatCurrency(totalPnl),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = pnlColor(totalPnl),
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Trades: ${trades.size}", style = MaterialTheme.typography.bodyMedium)
+                        Text(formatCurrency(totalPnl), style = MaterialTheme.typography.bodyLarge, color = pnlColor(totalPnl), fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
+    }
+}
+
+private fun toCategory(trade: Trade): DisciplineCategory {
+    return when {
+        trade.pnl > 0 -> DisciplineCategory.Disciplined
+        trade.pnl <= -500 -> DisciplineCategory.Risky
+        else -> DisciplineCategory.Neutral
     }
 }
