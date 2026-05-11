@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.inneredge.domain.model.Trade
 import com.inneredge.domain.model.TradeDirection
-import com.inneredge.domain.model.TradeStatus
 import com.inneredge.presentation.state.TradeFilter
 import com.inneredge.presentation.viewmodel.TradeListViewModel
 import com.inneredge.ui.components.format
@@ -97,11 +96,10 @@ fun TradeListScreen(viewModel: TradeListViewModel, onAddClick: () -> Unit, onTra
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun OverviewCard(trades: List<Trade>) {
-    val closedTrades = trades.filter { it.status == TradeStatus.CLOSED && it.pnl != null }
-    val winningTrades = closedTrades.count { (it.pnl ?: 0.0) > 0.0 }
-    val winRate = if (closedTrades.isNotEmpty()) (winningTrades.toDouble() / closedTrades.size.toDouble()) * 100 else 0.0
-    val totalPnl = trades.sumOf { it.pnl ?: 0.0 }
-    val todayPnl = trades.filter { it.date == LocalDate.now() }.sumOf { it.pnl ?: 0.0 }
+    val winningTrades = trades.count { it.pnl > 0.0 }
+    val winRate = if (trades.isNotEmpty()) (winningTrades.toDouble() / trades.size.toDouble()) * 100 else 0.0
+    val totalPnl = trades.sumOf { it.pnl }
+    val todayPnl = trades.filter { it.date == LocalDate.now() }.sumOf { it.pnl }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -169,41 +167,25 @@ private fun TradeStoryCard(trade: Trade, onClick: () -> Unit) {
                 Text(trade.instrument, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 AssistChip(onClick = {}, label = { Text(if (trade.direction == TradeDirection.BUY) "BUY" else "SELL") })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PriceInfo("Entry", trade.entryPrice)
-                PriceInfo("SL", trade.stopLoss)
-                PriceInfo("TP", trade.target)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("P&L", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(trade.pnl?.let { formatCurrency(it) } ?: "Open Position", style = MaterialTheme.typography.titleMedium, color = pnlColor(trade.pnl ?: 0.0), fontWeight = FontWeight.SemiBold)
+                    Text("Quantity", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(trade.quantity.format(2), style = MaterialTheme.typography.titleMedium)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-                    Text("Risk", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(trade.riskPercent?.let { "${it.format(2)}%" } ?: "—", style = MaterialTheme.typography.bodyLarge)
+                    Text("P&L", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatCurrency(trade.pnl), style = MaterialTheme.typography.titleMedium, color = pnlColor(trade.pnl), fontWeight = FontWeight.SemiBold)
                 }
             }
-            Text("Strategy: ${trade.strategy ?: "Not tagged"}", style = MaterialTheme.typography.bodyMedium)
-            trade.emotion?.let { Text("Emotion: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
-            if (trade.mistakes.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(trade.mistakes) { mistake ->
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(8.dp)) {
-                            Text(mistake, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
+            trade.notes?.takeIf { it.isNotBlank() }?.let {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                Text("Notes: $it", style = MaterialTheme.typography.bodyMedium)
             }
+            Text("Date: ${trade.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-@Composable
-private fun PriceInfo(text: String, value: Double?) {
-    Text(text = "$text: ${value?.format(2) ?: "—"}", style = MaterialTheme.typography.bodyMedium)
-}
 
 @Composable
 private fun EmptyStateCard(onAddClick: () -> Unit) {

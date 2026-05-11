@@ -35,9 +35,8 @@ import com.inneredge.ui.components.pnlColor
 fun DashboardScreen(viewModel: DashboardViewModel, contentPadding: PaddingValues = PaddingValues()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val trades = state.trades
-    val totalPnl = trades.sumOf { it.pnl ?: 0.0 }
-    val closed = trades.filter { it.pnl != null }
-    val winRate = if (closed.isEmpty()) 0.0 else (closed.count { (it.pnl ?: 0.0) > 0.0 }.toDouble() / closed.size) * 100
+    val totalPnl = trades.sumOf { it.pnl }
+    val winRate = if (trades.isEmpty()) 0.0 else (trades.count { it.pnl > 0.0 }.toDouble() / trades.size) * 100
     val groupedByDate = trades.groupBy { it.date }
 
     LazyColumn(
@@ -59,7 +58,7 @@ fun DashboardScreen(viewModel: DashboardViewModel, contentPadding: PaddingValues
         }
         item { Text("Calendar Heatmap", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         items(groupedByDate.toList().sortedByDescending { it.first }.take(14)) { (date, dayTrades) ->
-            val dayPnl = dayTrades.sumOf { it.pnl ?: 0.0 }
+            val dayPnl = dayTrades.sumOf { it.pnl }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(date.toString(), style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(UiConstants.SmallSpacing)) {

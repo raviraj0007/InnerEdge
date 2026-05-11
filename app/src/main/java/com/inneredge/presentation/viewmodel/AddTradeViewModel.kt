@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.inneredge.domain.model.MarketType
 import com.inneredge.domain.model.Trade
 import com.inneredge.domain.model.TradeDirection
-import com.inneredge.domain.model.TradeStatus
 import com.inneredge.domain.usecase.GetTradeByIdUseCase
 import com.inneredge.domain.usecase.InsertTradeUseCase
 import com.inneredge.domain.usecase.UpdateTradeUseCase
@@ -34,7 +33,9 @@ class AddTradeViewModel @Inject constructor(
     private var originalTrade: Trade? = null
 
     fun onInstrumentChange(value: String) = _state.update { it.copy(instrument = value) }
-    fun onEntryPriceChange(value: String) = _state.update { it.copy(entryPrice = value) }
+    fun onPnlChange(value: String) = _state.update { it.copy(pnl = value) }
+    fun onQuantityChange(value: String) = _state.update { it.copy(quantity = value) }
+    fun onNotesChange(value: String) = _state.update { it.copy(notes = value) }
     fun onDirectionChange(value: TradeDirection) = _state.update { it.copy(direction = value) }
 
     fun loadTrade(id: String) {
@@ -50,21 +51,22 @@ class AddTradeViewModel @Inject constructor(
                     it.copy(
                         tradeId = trade.id,
                         instrument = trade.instrument,
-                        entryPrice = trade.entryPrice.toString(),
+                        pnl = trade.pnl.toString(),
+                        quantity = trade.quantity.toString(),
+                        notes = trade.notes.orEmpty(),
                         direction = trade.direction,
-                        status = trade.status,
                         isLoadingTrade = false
                     )
                 }
-            } else {
-                _state.update { it.copy(isLoadingTrade = false) }
-            }
+            } else _state.update { it.copy(isLoadingTrade = false) }
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun saveTrade(onSaved: () -> Unit) {
         val current = _state.value
+        val pnl = current.pnl.toDoubleOrNull() ?: return
+        val quantity = current.quantity.toDoubleOrNull() ?: return
         if (!current.canSave) return
 
         viewModelScope.launch {
@@ -75,48 +77,17 @@ class AddTradeViewModel @Inject constructor(
                 instrument = current.instrument,
                 marketType = existing?.marketType ?: MarketType.FNO,
                 direction = current.direction,
-                entryPrice = current.entryPrice.toDoubleOrNull() ?: 0.0,
-                exitPrice = existing?.exitPrice,
-                quantity = existing?.quantity ?: 50,
-                stopLoss = existing?.stopLoss,
-                target = existing?.target,
-                riskPercent = existing?.riskPercent,
-                pnl = existing?.pnl,
-                status = existing?.status ?: TradeStatus.OPEN,
+                quantity = quantity,
+                pnl = pnl,
+                notes = current.notes.ifBlank { null },
                 strategy = existing?.strategy,
                 mistakes = existing?.mistakes ?: emptyList(),
                 emotion = existing?.emotion
             )
 
-            if (editingTradeId == null) {
-                insertTradeUseCase(trade)
-            } else {
-                updateTradeUseCase(trade)
-            }
+            if (editingTradeId == null) insertTradeUseCase(trade) else updateTradeUseCase(trade)
             originalTrade = trade
             onSaved()
-        }
-    }
-
-    fun closeTrade(exitPrice: Double, onClosed: () -> Unit) {
-        val trade = originalTrade ?: return
-
-        viewModelScope.launch {
-            val pnl = when (trade.direction) {
-                TradeDirection.BUY -> (exitPrice - trade.entryPrice) * trade.quantity
-                TradeDirection.SELL -> (trade.entryPrice - exitPrice) * trade.quantity
-            }
-
-            val updatedTrade = trade.copy(
-                exitPrice = exitPrice,
-                pnl = pnl,
-                status = TradeStatus.CLOSED
-            )
-
-            updateTradeUseCase(updatedTrade)
-            originalTrade = updatedTrade
-            _state.update { it.copy(status = TradeStatus.CLOSED) }
-            onClosed()
         }
     }
 }

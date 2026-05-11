@@ -22,7 +22,9 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): InnerEdgeDatabase =
-        Room.databaseBuilder(context, InnerEdgeDatabase::class.java, "trade.db").build()
+        Room.databaseBuilder(context, InnerEdgeDatabase::class.java, "trade.db")
+            .addMigrations(InnerEdgeDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideTradeDao(database: InnerEdgeDatabase): TradeDao = database.tradeDao()
